@@ -40,12 +40,18 @@
   - UFS (`ufs_mem_hc` + `ufs_mem_phy`), `dm-verity`, `erofs`, `f2fs`, `ext4`, `binder`/`hwbinder`/`vndbinder` + `binderfs`, `BPF_SYSCALL`/`CGROUP_BPF`/`BPF_LSM`, `ASHMEM` (or `memfd`; `CONFIG_ASHMEM` requires `CONFIG_RUST=y` in 6.18), `DMABUF_HEAPS` (`system` + CMA), firmware search paths `/vendor/firmware` & `/vendor/firmware_mnt`.
 
 ## Current Step & Next Actions
-- **Completed:**
+- **Completed (Phase 1 Kernel Port & Full Build Verified):**
   - Initial Phase 1 read-only audit of all 6 reference trees (`71ebe3a3896d`).
-  - Subsystem 1 (`arm64: dts: qcom:`): Updated `sm8250-xiaomi-pipa.dts` and verified clean `sm8250-xiaomi-pipa.dtb` build with `clang-r614150` + `LLVM=1` (`1d283ea3a2c1`).
-  - Note: `git push` requires GitHub HTTPS credentials in this non-interactive environment; commits are cleanly stacked locally on `6.18-pipa` ready to push.
-- **Next Up:**
-  1. Subsystem 2 (`drm/panel:`, `drm/msm:`, `backlight:`): Port `panel-novatek-nt36532`, DSI `dsc_slice_per_pkt` + master-DSI sync + M82 D-PHY timings + DPU PCC/BW fixes, and `ktz8866` `panel0-backlight` adaptation.
-  2. Subsystem 3 (`input: touchscreen:`): Port `nt36523` SPI touchscreen driver.
-  3. Subsystem 4 (`clk: qcom:`, `scsi: ufs:`): `dispcc-sm8250` `CLK_DONT_HOLD_STATE`, verify UFS/QMP PHY.
-  4. Subsystem 5 (Android / Firmware shims) & Subsystem 6 (`pipa_defconfig` + full `Image.gz dtbs` build).
+  - Subsystem 1 (`arm64: dts: qcom:`): `1d283ea3a2c1` (display, touch, rails, `ramoops`, OPP, Hall sensor) + `395080554b0d` (UFS ICE `crypto@1d90000`).
+  - Subsystem 2 (`drm/msm:`, `drm/panel:`, `backlight:`): `c11dd20cedc8` (DSI `dsc_slice_per_pkt`, `IS_MASTER_DSI_LINK`, M82 D-PHY timings, PHY `ahb_clk` PM, DPU PCC CTM & `max_bw_high`), `20593cf27456` (`panel-novatek-nt36532.c`), `b185be4bdd40` (`ktz8866` `panel0-backlight` + 4095 HBM remap).
+  - Subsystem 3 (`input: touchscreen:`): `78b4d83776fb` (`nt36523` / `nt36532` SPI driver with runtime panel maker firmware selection).
+  - Subsystem 4 (`clk: qcom:`): `f780e01a1637` (`dispcc-sm8250` `CLK_DONT_HOLD_STATE` + `gcc-sm8250` `ufs_phy_gdsc` `RETAIN_FF_ENABLE`).
+  - Subsystem 5 (`firmware_loader:`, `dma-buf: heaps:`): `be7e4b4308be` (`/vendor/firmware`, `/vendor/firmware_mnt`, `/vendor/firmware_mnt/image`), `b566563fb9a6` (`qcom,system` / `qcom,system-uncached` DMA-BUF heap aliases).
+  - Subsystem 6 (`arm64: configs:`): `d0d032bcf1b1` + `20490f9e06f4` (non-GKI built-in `=y` `pipa_defconfig`).
+  - **Build Result:** `Image.gz` (`16M`) and `sm8250-xiaomi-pipa.dtb` (`161K`) compiled cleanly with `clang-r614150` + `LLVM=1` (`LD=ld.lld`).
+  - **Push Status:** All commits are stacked locally on `6.18-pipa` (`13` commits ahead of `origin/6.18-pipa`); `git push` requires GitHub HTTPS/SSH credentials from an authenticated environment.
+- **Next Up (Hardware Boot & Runtime Verification on Local PC):**
+  1. Push local `6.18-pipa` branch to `origin` once GitHub auth is available.
+  2. Test `Image.gz` + `sm8250-xiaomi-pipa.dtb` via `fastboot boot` using the procedure in `docs/BOOT_NOTES.md`.
+  3. Capture `dmesg` / `logcat` / `pstore` (`/sys/fs/pstore/console-ramoops-0`, `pmsg-ramoops-0`) to verify first boot to AOSP Home Screen, display scanout, touch input, UFS/data mount, and firmware filenames (`.mbn` vs `.mdt`).
+  4. Once Phase 1 Home Screen is verified on device, move to Phase 2 (audio, WLAN/BT, camera, pen/keyboard, deep suspend).

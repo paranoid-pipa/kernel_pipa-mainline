@@ -10,17 +10,18 @@
   PATH="$HOME/toolchain/clang-r614150/bin:$PATH" KBUILD_BUILD_TIMESTAMP='' \
     make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 CC="ccache clang" LD=ld.lld Image.gz dtbs
   ```
-- **Output Artifacts (once compiled):**
-  - `pipa_kernel_618/out/arch/arm64/boot/Image.gz`
-  - `pipa_kernel_618/out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-pipa*.dtb`
+## Output Artifacts (Verified Built 2026-12-18)
+- `pipa_kernel_618/out/arch/arm64/boot/Image.gz` (`16M`, uncompressed `Image` `38M`)
+- `pipa_kernel_618/out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-pipa.dtb` (`161K`)
 
 ## Kernel Command Line & Bootconfig Notes
+- `pipa_defconfig` built-in `CONFIG_CMDLINE` (`CONFIG_CMDLINE_EXTEND=y`):
+  `console=ttynull stack_depot_disable=on cgroup_disable=pressure kasan.stacktrace=off kvm-arm.mode=protected msm.dpu_use_virtual_planes=1 bootconfig`
 - `4.19` reference (`pipa_user_defconfig` / `kona.dtsi`): `rcupdate.rcu_expedited=1 rcu_nocbs=0-7 kpti=off ramoops_memreserve=4M`
-- `miui_618` / `miui_612` reference (`pipa_defconfig`): `console=ttynull stack_depot_disable=on cgroup_disable=pressure kasan.stacktrace=off kvm-arm.mode=protected bootconfig`
-- Recommended debug/bring-up cmdline additions when testing locally:
-  - `firmware_class.path=/vendor/firmware,/vendor/firmware_mnt,/vendor/firmware_mnt/image` (also compiled into `fw_path[]` once firmware shim is added)
-  - `msm.dpu_use_virtual_planes=1` (if virtual planes are not defaulted to `true` in `dpu_kms.c`)
-  - `earlycon` / `pstore` (`ramoops` at `0xb0000000`, `4 MiB` total)
+- Built-in firmware search paths (`drivers/base/firmware_loader/main.c`): `/vendor/firmware`, `/vendor/firmware_mnt`, `/vendor/firmware_mnt/image` are searched automatically before `/lib/firmware`.
+- **Note on Firmware Filenames (`.mbn` vs `.mdt`)**: `sm8250-xiaomi-pipa.dts` currently specifies `qcom/sm8250/xiaomi/pipa/*.mbn` (mainline/AOSP layout). If your untouched Android 17 `/vendor/firmware_mnt/image/` only contains split `.mdt`/`.bXX` images, update `firmware-name` in `sm8250-xiaomi-pipa.dts` to `"adsp.mdt"`, `"cdsp.mdt"`, `"slpi.mdt"`, `"venus.mdt"`, `"a650_zap.mdt"`.
+- **Note on `RUST` / `ASHMEM` & `DEBUG_INFO_BTF`**: `CONFIG_RUST` / `CONFIG_ASHMEM` are disabled in `pipa_defconfig` because host `bindgen` is absent (Android 17 uses `memfd_create`). `CONFIG_MODVERSIONS`, `CONFIG_GENDWARFKSYMS`, and `CONFIG_DEBUG_INFO_BTF` are disabled for non-GKI compilation on hosts with `pahole < 1.26` / without `libdw-dev`.
+- **Debugging / `pstore`**: `ramoops@b0000000` (`4 MiB`: `record-size=0x100000`, `console-size=0x200000`, `pmsg-size=0x100000`, `max-reason=4`). Add `earlycon` or `androidboot.selinux=permissive` (test only, if debugging early userspace denials) on cmdline if needed.
 
 ## Local Hardware Test Procedure (Do NOT Run Without Attached Device)
 1. Verify device presence first:
