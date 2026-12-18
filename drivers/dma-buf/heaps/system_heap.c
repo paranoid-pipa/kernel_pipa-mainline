@@ -739,12 +739,18 @@ static int __init system_heap_create(void)
 {
 	struct dma_heap_export_info_ext exp_info;
 	struct dma_heap *sys_uncached_heap;
+	struct dma_heap *qcom_uncached_heap;
 	struct dma_heap *sys_heap;
 
 	exp_info.name = "system";
 	exp_info.ops = &system_heap_ops;
 	exp_info.priv = NULL;
 
+	sys_heap = dma_heap_add_ext(&exp_info);
+	if (IS_ERR(sys_heap))
+		return PTR_ERR(sys_heap);
+
+	exp_info.name = "qcom,system";
 	sys_heap = dma_heap_add_ext(&exp_info);
 	if (IS_ERR(sys_heap))
 		return PTR_ERR(sys_heap);
@@ -757,7 +763,13 @@ static int __init system_heap_create(void)
 	if (IS_ERR(sys_uncached_heap))
 		return PTR_ERR(sys_uncached_heap);
 
+	exp_info.name = "qcom,system-uncached";
+	qcom_uncached_heap = dma_heap_add_ext(&exp_info);
+	if (IS_ERR(qcom_uncached_heap))
+		return PTR_ERR(qcom_uncached_heap);
+
 	dma_coerce_mask_and_coherent(dma_heap_get_dev(sys_uncached_heap), DMA_BIT_MASK(64));
+	dma_coerce_mask_and_coherent(dma_heap_get_dev(qcom_uncached_heap), DMA_BIT_MASK(64));
 	mb(); /* make sure we only set allocate/prepare_recycle after dma_mask is set */
 	system_uncached_heap_ops.ops.allocate = system_uncached_heap_allocate;
 	system_uncached_heap_ops.prepare_recycle = system_uncached_heap_prepare_recycle;
