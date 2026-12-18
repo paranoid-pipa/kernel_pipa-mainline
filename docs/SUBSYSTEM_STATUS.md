@@ -2,9 +2,9 @@
 
 | # | Subsystem | Status | Commit Hash | Pushed | Notes / Blockers |
 |---|---|---|---|---|---|
-| 0 | Initial Phase 1 Audit & Handoff Docs | `in_progress` | Pending | No | Auditing complete; committing standalone `docs:` now |
-| 1 | Devicetree (`arm64: dts: qcom:`) | `pending` | — | No | Upstream `sm8250-xiaomi-pipa.dts` exists; needs panel, touch, rails, OPP, ramoops |
-| 2a | Display Panel (`drm/panel:`) | `pending` | — | No | Port `panel-novatek-nt36532.c` (`7.2` + `miui_618` fixes) |
+| 0 | Initial Phase 1 Audit & Handoff Docs | `done` | `71ebe3a3896d` | No (auth) | Audited 6 trees; pushed pending GitHub auth |
+| 1 | Devicetree (`arm64: dts: qcom:`) | `done` | `1d283ea3a2c1` | No (auth) | `sm8250-xiaomi-pipa.dtb` compiled cleanly with `LLVM=1` |
+| 2a | Display Panel (`drm/panel:`) | `in_progress` | — | No | Port `panel-novatek-nt36532.c` (`7.2` + `miui_618` fixes) |
 | 2b | DRM/MSM DSI, PHY & DPU (`drm/msm:`) | `pending` | — | No | `dsc_slice_per_pkt`, master-DSI sync, M82 D-PHY timings, PCC transpose, `max_bw_high` |
 | 2c | Backlight (`backlight:`) | `pending` | — | No | Audit `ktz8866.c` `panel0-backlight` & 4095 remap |
 | 3 | Touchscreen (`input: touchscreen:`) | `pending` | — | No | Port `nt36523` SPI driver (`7.2` + `miui_618` 6.18 adaptations) |
