@@ -40,8 +40,12 @@
   - UFS (`ufs_mem_hc` + `ufs_mem_phy`), `dm-verity`, `erofs`, `f2fs`, `ext4`, `binder`/`hwbinder`/`vndbinder` + `binderfs`, `BPF_SYSCALL`/`CGROUP_BPF`/`BPF_LSM`, `ASHMEM` (or `memfd`; `CONFIG_ASHMEM` requires `CONFIG_RUST=y` in 6.18), `DMABUF_HEAPS` (`system` + CMA), firmware search paths `/vendor/firmware` & `/vendor/firmware_mnt`.
 
 ## Current Step & Next Actions
-- **Completed:** Initial Phase 1 read-only audit of all 6 reference trees; initial `AGENTS.md`, `AGENT_HANDOFF.md`, and `docs/*` created.
+- **Completed:**
+  - Initial Phase 1 read-only audit of all 6 reference trees (`71ebe3a3896d`).
+  - Subsystem 1 (`arm64: dts: qcom:`): Updated `sm8250-xiaomi-pipa.dts` and verified clean `sm8250-xiaomi-pipa.dtb` build with `clang-r614150` + `LLVM=1` (`1d283ea3a2c1`).
+  - Note: `git push` requires GitHub HTTPS credentials in this non-interactive environment; commits are cleanly stacked locally on `6.18-pipa` ready to push.
 - **Next Up:**
-  1. Commit and push these initial `docs:` files standalone.
-  2. **Subsystem 1 (`arm64: dts: qcom:`):** Audit and update `arch/arm64/boot/dts/qcom/sm8250-xiaomi-pipa.dts` (and split `common`/panel variants if needed, keeping `sm8250-xiaomi-pipa.dtb` or `csot`/`tianma` clean and verifying against `4.19` + `7.2` + `pipa_miui_kernel_618`, disabling `i2c13` if enabled, adding display/panel rails & ports, SPI4 touchscreen, `ramoops` `pmsg-size`, `hall` keys, `cpu7_opp_table` 3.187GHz, `firmware/android/fstab` if required by bootloader/first-stage init, and `dtbs` compile check).
-  3. Proceed sequentially through Display/DRM/Panel/Backlight, Touchscreen, Clocks/UFS/SoC, Android/Firmware shims, and `pipa_defconfig` + full `Image.gz dtbs` build.
+  1. Subsystem 2 (`drm/panel:`, `drm/msm:`, `backlight:`): Port `panel-novatek-nt36532`, DSI `dsc_slice_per_pkt` + master-DSI sync + M82 D-PHY timings + DPU PCC/BW fixes, and `ktz8866` `panel0-backlight` adaptation.
+  2. Subsystem 3 (`input: touchscreen:`): Port `nt36523` SPI touchscreen driver.
+  3. Subsystem 4 (`clk: qcom:`, `scsi: ufs:`): `dispcc-sm8250` `CLK_DONT_HOLD_STATE`, verify UFS/QMP PHY.
+  4. Subsystem 5 (Android / Firmware shims) & Subsystem 6 (`pipa_defconfig` + full `Image.gz dtbs` build).
