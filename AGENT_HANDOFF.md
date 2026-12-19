@@ -4,7 +4,7 @@
 
 ## Repository & Environment State
 - **Target Repo:** `pipa_kernel_618/` (`https://github.com/paranoid-pipa/kernel_pipa-mainline.git`)
-- **Branch / Base:** `6.18-pipa` at `9b6be07ffc6c` (`Linux 6.18.39`, Android 17 ACK) — pushed to `origin/6.18-pipa`
+- **Branch / Base:** `6.18-pipa` at `ea1f87424301` (`Linux 6.18.39`, Android 17 ACK) — pushed to `origin/6.18-pipa`
 - **Reference Trees Audited (Phase 1):**
   - `pipa_miui_kernel_618/` (`android17-6.18-lts`, Linux `6.18.68`, HEAD `519b80067`, base `268f9dcae`)
   - `pipa_kernel_7.2/` (PostmarketOS `linux-xiaomi-pipa` `7.2.4`, patches `0001`–`0018` + `config-xiaomi-pipa.aarch64`)
@@ -54,14 +54,21 @@
     - `d3b9b9651cfb` (`arm64: dts: qcom:`): `sm8250-xiaomi-pipa-abl-ovf.dtsi` (149/149 `dtbo.img` fixups redirected to disabled nodes) + `ramoops@b0000000` aligned to `4.19` (`2 MiB` console + `2 MiB` pmsg, `record-size=0`, `ecc-size=0`).
     - `84c8956cd7e6` (`of:`): `of_machine_compatible_match()` `"xiaomi pipa"` model fallback (for `dtbo_b` overwriting root `compatible` to `qcom,kona*`) + root `soc@0` named `"soc"` for `androidboot.boot_devices=soc/1d84000.ufshc`.
     - `9b6be07ffc6c` (`soc: qcom: ubwc:`): match `qcom,kona` and `xiaomi,pipa` against `sm8250_data` (fixes `msm-mdss` probe error `-22`).
+    - `9e37b97f8d74`–`ea1f87424301` (`dts`, `firmware: qcom`, `dma-buf: heaps`, `misc: qseecom`, `scsi: ufs`, `usb: gadget: udc`, `security: selinux`, `arm64: configs`): legacy QSEECom + SHMBridge + legacy ION fd-return ABI + wrapped-key ICE + `UFS_IOCTL_QUERY` + `a600000.dwc3` UDC rename + kernel `READING_FIRMWARE` SELinux skip.
   - **Push Status:** All commits pushed cleanly to `origin/6.18-pipa`.
-- **Verified Hardware Boot Progress (2026-12-19, `console-ramoops-0-v5`, 160 KB, 81s runtime):**
-  - `6.18.39` boots into Android 15 second-stage userspace (`SELinux enforcing=1`, `servicemanager`, `vold`, `system_suspend`, `IBootControl`).
-  - UFS (`SKhynix HN8T15DEHKX075`, all 6 LUNs), `/metadata` (`sdb18`), `/system`, `/system_ext`, `/product`, `/vendor`, `/odm` (`dm-0`..`dm-4`), `/mnt/vendor/persist`, `/vendor/firmware_mnt`, `/vendor/dsp`, `/vendor/bt_firmware` all mounted cleanly.
-  - `msm_dpu` (rev `0x60000000`), `DSI0`, `DSI1`, and Adreno 650 bound (`[drm] Initialized msm 1.13.0 on minor 1`); `nt36523` SPI touch probed and waited on panel power.
-  - **Current Blocker (proven by log):** Untouched `/vendor` blocks in `post-fs-data` waiting for `/dev/qseecom` → `android.hardware.keymaster@4.0` → `keystore2` → `vold` (`/data` also uses `wrappedkey_v0`), preventing `init` from reaching `on boot` (`adbd`, `SurfaceFlinger`, `zygote`, Home Screen).
+- **Verified Hardware Boot Progress (2026-12-19, live `adb shell` / `logcat` on `6.18.39` `#8`):**
+  - `6.18.39` boots cleanly into Android 15 userspace with live `adb shell` and `adb logcat` (`a600000.dwc3`, `adbd` running).
+  - `/data` decrypted and mounted (`F2FS-fs (dm-38)`) via `pipa-ice` wrapped keys (`slot=0/1 ret=0`, `derive secret ret=0`).
+  - `qseecomd`, `android.hardware.keymaster@4.0-service-qti`, `vendor.qti.hardware.qseecom@1.0-service`, `keystore2`, `vold`, `soter64`, `health-service.qti`, `sensors@1.0`, `vendor.lineage.health-service.default`, and `audio.service` are all running.
+  - `/sys/class/backlight/panel0-backlight` (`ktz8866` on `i2c-11`) and `/sys/class/drm/{card1,card1-DSI-1,card1-Writeback-1,renderD128}` are registered.
+  - **Remaining 3 Blockers to Home Screen (proven by live `adb logcat`):**
+    1. `system_server` / `zygote` crash loop: `Failed to create ashmem: No such file or directory` (`ApplicationSharedMemory.nativeCreate`) — LineageOS 22.2 (Android 15) requires `/dev/ashmem`.
+    2. `SurfaceFlinger` crash loop: `open(/dev/kgsl-3d0) failed: ENOENT` → `eglInitialize failed (EGL_BAD_ALLOC)` (untouched `/vendor` uses Adreno EGL).
+    3. `vendor.qti.hardware.display.composer-service` `SIGSEGV` in `sdm::HWCSession::Init()`: `simpledrm` grabbed `/dev/dri/card0`, pushing `msm` to unlabeled `/dev/dri/card1` (`avc: denied { getattr } ... tcontext=u:object_r:device:s0`).
 - **Next Up:**
-  1. Port minimal `qseecom` + `qtee_shmbridge` + `pipa-crypto.h` wrapped-key compatibility stack from `pipa_miui_kernel_618` (verified against `4.19` ABI) so `vendor.qseecomd`, `keymaster@4.0`, `keystore2`, and `vold` (`/data`) complete.
-  2. Re-test via RAM-only `fastboot boot` (header v2 + combined `vendor_boot` + `boot` ramdisks) to reach `adbd`, `SurfaceFlinger`, display scanout (`nt36532` + `ktz8866`), touch, and Home Screen.
-  3. Investigate splash-handover `arm-smmu` fault (`iova=0x9c4fde00`) / `disp_cc_mdss_pclk1_clk` warning if display shows glitches once `SurfaceFlinger` starts.
-  4. Once Phase 1 Home Screen is verified on device, move to Phase 2 (audio, WLAN/BT, camera, pen/keyboard, `pipa_419_data/`, deep suspend).
+  1. Provide `/dev/ashmem` (check C `ashmem.c` from `4.19` vs Rust `ashmem.rs` with `bindgen`).
+  2. Disable `CONFIG_DRM_SIMPLEDRM` so `msm` display registers as `/dev/dri/card0`.
+  3. Port KGSL (`drivers/gpu/msm/` + `sm8250-xiaomi-pipa-kgsl.dtsi`) while keeping `drm/msm` display (`DPU` + `DSI0/1` + `nt36532` + `ktz8866`) active on `/dev/dri/card0`.
+  4. Re-test via RAM-only `fastboot boot` to reach `SurfaceFlinger`, lit display, touch, and Android Home Screen (`sys.boot_completed=1`).
+  5. Investigate splash-handover `arm-smmu` fault (`iova=0x9c4fde00`) / `disp_cc_mdss_pclk1_clk` warning if display shows glitches once `SurfaceFlinger` starts.
+  6. Once Phase 1 Home Screen is verified on device, move to Phase 2 (audio, WLAN/BT, camera, pen/keyboard, `pipa_419_data/`, deep suspend).
