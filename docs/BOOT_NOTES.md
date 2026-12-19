@@ -35,7 +35,10 @@
   3. `v2` (`4.19`-aligned `ramoops`, `boot_backup` ramdisk only): full `57 KB` `6.18.39` log! Panicked at `0.374s` missing `first_stage_ramdisk/system/etc/fstab.qcom`.
   4. `v2` (combined `vendor_boot` + `boot_backup` ramdisks): `64 KB` log! UFS (6 LUNs) + PCIe came up; panicked at `1.579s` missing `/dev/block/by-name/super` (`soc@0` vs `soc`) and `msm-mdss` failed `-22` (UBWC missed `qcom,kona` after `dtbo_b` overwrote root `compatible`).
   5. `v2` (+ `of/base.c`, `of/platform.c`, `ubwc_config.c`): `160 KB` log, **81s runtime in Android 15 second-stage `init`!** Mounted `/metadata`, `/system`, `/system_ext`, `/product`, `/vendor`, `/odm`, `persist`, `firmware_mnt`, `dsp`, `bt_firmware`; bound `msm_dpu` + `DSI0/1` + `a650` (`drm` minor 1); probed `nt36523` SPI touch. Blocked in `post-fs-data` waiting on `/dev/qseecom` → `keymaster@4.0` → `keystore2` → `vold` (`/data` uses `wrappedkey_v0`).
-  - Minor non-blocking issues noted: `arm-smmu` splash handover fault (`iova=0x9c4fde00`) on `clk_disable_unused` (`disp_cc_mdss_pclk1_clk`), `gpt-utils` SELinux denial reading `/dev/block/sdf`.
+  6. `v2` (`#8`, + `qseecom`, `qtee_shmbridge`, `legacy_ion` fd-return ABI, `pipa-ice`, `UFS_IOCTL_QUERY`, `CONFIG_CHR_DEV_SG`, `a600000.dwc3` UDC rename, SELinux kernel `READING_FIRMWARE` skip): **LIVE `adb shell` AND `adb logcat` ON `6.18.39`!** `/data` decrypted (`F2FS-fs (dm-38)`), `qseecomd`/`keymaster@4.0`/`keystore2`/`vold`/`adbd` all running.
+     - Note: returning `0` for `ION_IOC_FREE` (`0xc0044901`) broke `libion.so` ABI detection (switched to handle ABI `0xc0204900`); reverted so it returns `-ENOTTY` (selects fd-return ABI `0xc0184900`).
+     - Live `adb logcat` shows exactly 3 remaining Home Screen blockers: `/dev/ashmem` (`system_server`/`zygote`), `/dev/kgsl-3d0` (`SurfaceFlinger`), and `CONFIG_DRM_SIMPLEDRM` taking `/dev/dri/card0` (SELinux denial on `msm` `card1` in `vendor.qti.hardware.display.composer-service`).
+  - Minor non-blocking issues noted: `arm-smmu` splash handover fault (`iova=0x9c4fde00`) on `clk_disable_unused` (`disp_cc_mdss_pclk1_clk`), `gpt-utils` SELinux denial reading `/dev/block/sdf`, `CamX` crash (Phase 2), `health-service.qti` missing `battery/capacity`, `rmt_storage` mmap, `earlyBootEnded` `-68`.
 
 ## Local Hardware Test Procedure (Do NOT Run Without Attached Device)
 1. Verify device presence first:

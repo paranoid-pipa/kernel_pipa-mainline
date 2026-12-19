@@ -10,5 +10,8 @@
 | 3 | Touchscreen (`input: touchscreen:`) | `done` | `78b4d83776fb` | Yes | Probed on hardware; waiting on panel power-on |
 | 4 | Clocks / UFS (`clk: qcom:`) | `done` | `f780e01a1637` | Yes | UFS `HN8T15DEHKX075` (6 LUNs) + `/metadata` + `dm-0..4` mounted |
 | 5 | Android / Firmware, OF, UBWC & DMA-BUF Shims | `done` | `be7e4b4308be`, `b566563fb9a6`, `84c8956cd7e6`, `9b6be07ffc6c` | Yes | `/vendor/firmware*`, `soc` bus name, `xiaomi pipa` compat fallback, UBWC `qcom,kona` |
-| 6 | Defconfig & Full Build (`arm64: configs:`) | `done` | `d0d032bcf1b1`, `20490f9e06f4` | Yes | `pipa_defconfig` (`=y`); `Image.gz` (`16M`) + `dtbs` built cleanly |
-| 7 | QSEECOM / SHMBridge / Wrapped-Key ICE | `next` | — | — | Required by untouched `/vendor` (`vendor.qseecomd` → `keymaster@4.0` → `keystore2` → `vold` `/data`) |
+| 6 | Defconfig & Full Build (`arm64: configs:`) | `done` | `d0d032bcf1b1`, `20490f9e06f4`, `ea1f87424301` | Yes | `pipa_defconfig` (`=y`); `Image.gz` (`16M`) + `dtbs` built cleanly |
+| 7 | QSEECOM / SHMBridge / Legacy ION / Wrapped-Key ICE / USB UDC | `done` | `9e37b97f8d74`–`113015778d9e` | Yes | Live-verified: `/data` decrypted, `qseecomd`/`keymaster`/`keystore2`/`adbd` up |
+| 8 | `/dev/ashmem` | `next` | — | — | Required by Android 15 `system_server`/`zygote` (`ApplicationSharedMemory`) |
+| 9 | Display `card0` (`DRM_SIMPLEDRM=n`) | `next` | — | — | `simpledrm` took `card0`, causing SELinux denial on `msm` `card1` in SDM HWC |
+| 10 | Adreno KGSL (`drivers/gpu/msm/`) | `next` | — | — | Untouched `/vendor` EGL needs `/dev/kgsl-3d0` (keep `drm/msm` display active) |
