@@ -199,11 +199,8 @@
 		ramoops@b0000000 {
 			compatible = "ramoops";
 			reg = <0x0 0xb0000000 0x0 0x400000>;
-			record-size = <0x100000>;
 			console-size = <0x200000>;
-			pmsg-size = <0x100000>;
-			max-reason = <4>;
-			ecc-size = <16>;
+			pmsg-size = <0x200000>;
 			no-map;
 		};
 	};
@@ -769,3 +766,6 @@
 	firmware-name = "qcom/sm8250/xiaomi/pipa/venus.mbn";
 	status = "okay";
 };
+
+/* Redirect untouched 4.19 dtbo overlay fixups to disabled dummy nodes. */
+#include "sm8250-xiaomi-pipa-abl-ovf.dtsi"
