@@ -131,6 +131,11 @@ struct platform_device *of_device_alloc(struct device_node *np,
 
 	if (bus_id)
 		dev_set_name(&dev->dev, "%s", bus_id);
+	else if (of_machine_is_compatible("xiaomi,pipa") &&
+		 np->parent && !np->parent->parent &&
+		 of_node_name_eq(np, "soc"))
+		/* Untouched Android init/fstab expects soc/1d84000.ufshc. */
+		dev_set_name(&dev->dev, "soc");
 	else
 		of_device_make_bus_id(&dev->dev);
 
