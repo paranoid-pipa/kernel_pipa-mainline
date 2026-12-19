@@ -30,6 +30,9 @@
 #include <linux/sizes.h>
 #include <linux/types.h>
 
+#include <soc/qcom/qseecom_scm.h>
+#undef qcom_scm_qseecom_call
+
 #include "qcom_scm.h"
 #include "qcom_tzmem.h"
 
@@ -339,6 +342,33 @@ static int qcom_scm_call_atomic(struct device *dev,
 		return -EINVAL;
 	}
 }
+
+int qcom_scm_qseecom_legacy_call(u32 cmd_id,
+				 struct qseecom_scm_desc *legacy, bool retry)
+{
+	struct qcom_scm_desc desc = {
+		.svc = (cmd_id >> 8) & 0xff,
+		.cmd = cmd_id & 0xff,
+		.owner = (cmd_id >> 24) & 0x3f,
+		.arginfo = legacy->arginfo,
+	};
+	struct qcom_scm_res res = {};
+	int i, ret;
+
+	if (!__scm)
+		return -ENODEV;
+
+	for (i = 0; i < MAX_SCM_ARGS; i++)
+		desc.args[i] = legacy->args[i];
+
+	ret = qcom_scm_call(__scm->dev, &desc, &res);
+	legacy->ret[0] = res.result[0];
+	legacy->ret[1] = res.result[1];
+	legacy->ret[2] = res.result[2];
+
+	return ret;
+}
+EXPORT_SYMBOL_GPL(qcom_scm_qseecom_legacy_call);
 
 static bool __qcom_scm_is_call_available(struct device *dev, u32 svc_id,
 					 u32 cmd_id)
