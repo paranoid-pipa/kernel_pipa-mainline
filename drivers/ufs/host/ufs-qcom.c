@@ -27,6 +27,7 @@
 #include <ufs/unipro.h>
 #include "ufshcd-pltfrm.h"
 #include "ufs-qcom.h"
+#include "../core/pipa-crypto.h"
 
 #define MCQ_QCFGPTR_MASK	GENMASK(7, 0)
 #define MCQ_QCFGPTR_UNIT	0x200
@@ -198,6 +199,8 @@ static int ufs_qcom_ice_init(struct ufs_qcom_host *host)
 	profile->ll_ops = ufs_qcom_crypto_ops;
 	profile->max_dun_bytes_supported = 8;
 	profile->key_types_supported = qcom_ice_get_supported_key_type(ice);
+	if (of_machine_is_compatible("xiaomi,pipa"))
+		profile->key_types_supported |= BLK_CRYPTO_KEY_TYPE_HW_WRAPPED;
 	profile->dev = dev;
 
 	/*
@@ -223,8 +226,18 @@ static int ufs_qcom_ice_init(struct ufs_qcom_host *host)
 
 static inline int ufs_qcom_ice_resume(struct ufs_qcom_host *host)
 {
-	if (host->hba->caps & UFSHCD_CAP_CRYPTO)
-		return qcom_ice_resume(host->ice);
+	struct ufs_hba *hba = host->hba;
+	int ret;
+
+	if (!(hba->caps & UFSHCD_CAP_CRYPTO))
+		return 0;
+
+	ret = qcom_ice_resume(host->ice);
+	if (ret)
+		return ret;
+
+	if (of_machine_is_compatible("xiaomi,pipa"))
+		blk_crypto_reprogram_all_keys(&hba->crypto_profile);
 
 	return 0;
 }
@@ -245,6 +258,9 @@ static int ufs_qcom_ice_keyslot_program(struct blk_crypto_profile *profile,
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 	int err;
 
+	if (of_machine_is_compatible("xiaomi,pipa") &&
+	    key->crypto_cfg.key_type == BLK_CRYPTO_KEY_TYPE_HW_WRAPPED)
+		return pipa_ice_program_wrapped(hba, key, slot);
 	ufshcd_hold(hba);
 	err = qcom_ice_program_key(host->ice, slot, key);
 	ufshcd_release(hba);
@@ -259,6 +275,9 @@ static int ufs_qcom_ice_keyslot_evict(struct blk_crypto_profile *profile,
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 	int err;
 
+	if (of_machine_is_compatible("xiaomi,pipa") &&
+	    key && key->crypto_cfg.key_type == BLK_CRYPTO_KEY_TYPE_HW_WRAPPED)
+		return pipa_ice_evict_wrapped(hba, slot);
 	ufshcd_hold(hba);
 	err = qcom_ice_evict_key(host->ice, slot);
 	ufshcd_release(hba);
@@ -272,6 +291,9 @@ static int ufs_qcom_ice_derive_sw_secret(struct blk_crypto_profile *profile,
 	struct ufs_hba *hba = ufs_hba_from_crypto_profile(profile);
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 
+	if (of_machine_is_compatible("xiaomi,pipa"))
+		return pipa_ice_derive_secret(profile, eph_key, eph_key_size,
+					      sw_secret);
 	return qcom_ice_derive_sw_secret(host->ice, eph_key, eph_key_size,
 					 sw_secret);
 }
