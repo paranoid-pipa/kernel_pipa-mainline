@@ -849,7 +849,38 @@ static void nvt_esd_check_func(struct work_struct *work)
 #define PEN_DATA_LEN 14
 #define FW_HISTORY_SIZE 128
 
-#define POINT_DATA_LEN 65
+#define POINT_DATA_LEN 108
+#define POINT_DATA_CHECKSUM_LEN 65
+
+static int32_t nvt_ts_pen_data_checksum(uint8_t *buf, uint8_t length)
+{
+	uint8_t checksum = 0;
+	int32_t i;
+
+	for (i = 0; i < length - 1; i++)
+		checksum += buf[i];
+	checksum = (~checksum + 1);
+
+	if (checksum != buf[length - 1])
+		return -1;
+
+	return 0;
+}
+
+static int32_t nvt_ts_point_data_checksum(uint8_t *buf, uint8_t length)
+{
+	uint8_t checksum = 0;
+	int32_t i;
+
+	for (i = 0; i < length - 1; i++)
+		checksum += buf[i + 1];
+	checksum = (~checksum + 1);
+
+	if (checksum != buf[length])
+		return -1;
+
+	return 0;
+}
 /*******************************************************
 Description:
 	Novatek touchscreen work function.
@@ -893,7 +924,9 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 		}
 	}
 
-	if (ts->pen_support)
+	if (ts->desc->input_calc_method == NVT_INPUT_CALC_NT36532)
+		ret = CTP_SPI_READ(ts->client, point_data, POINT_DATA_LEN + 1);
+	else if (ts->pen_support)
 		ret = CTP_SPI_READ(ts->client, point_data, POINT_DATA_LEN + PEN_DATA_LEN + 1);
 	else
 		ret = CTP_SPI_READ(ts->client, point_data, POINT_DATA_LEN + 1);
@@ -909,6 +942,10 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 #endif /* #if NVT_TOUCH_ESD_PROTECT */
 		goto XFER_ERROR;
 	}
+
+	if (ts->desc->input_calc_method == NVT_INPUT_CALC_NT36532 &&
+	    nvt_ts_point_data_checksum(point_data, POINT_DATA_CHECKSUM_LEN))
+		goto XFER_ERROR;
 
 	finger_cnt = 0;
 
@@ -1016,6 +1053,9 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 	input_sync(ts->input_dev);
 
 	if (ts->pen_support && ts->pen_input_dev_enable) {
+		if (ts->desc->input_calc_method == NVT_INPUT_CALC_NT36532 &&
+		    nvt_ts_pen_data_checksum(&point_data[66], PEN_DATA_LEN))
+			goto XFER_ERROR;
 /*
 		//--- dump pen buf ---
 		printk("%02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X\n",
