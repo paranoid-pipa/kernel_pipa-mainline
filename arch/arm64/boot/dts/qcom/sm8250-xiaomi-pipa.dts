@@ -695,16 +695,6 @@
 	bias-disable;
 };
 
-&qup_spi4_cs_gpio {
-	drive-strength = <6>;
-	bias-disable;
-};
-
-&qup_spi4_data_clk {
-	drive-strength = <6>;
-	bias-disable;
-};
-
 &spi4 {
 	status = "okay";
 	pinctrl-names = "default";
