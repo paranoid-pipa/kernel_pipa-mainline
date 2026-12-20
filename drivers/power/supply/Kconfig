@@ -1097,4 +1097,13 @@ config FUEL_GAUGE_MM8013
 	  the state of charge, temperature, cycle count, actual and design
 	  capacity, etc.
 
+config BATTERY_PIPA_SHIM
+	bool "Minimal Xiaomi Pad 6 (pipa) Phase 1 battery power_supply shim"
+	depends on OF
+	help
+	  Expose a minimal /sys/class/power_supply/battery device with
+	  charging_enabled and battery_charging_enabled attributes so
+	  vendor.lineage.health-service.default registers during bring-up
+	  before the real fuel-gauge and charger drivers are ported.
+
 endif # POWER_SUPPLY
