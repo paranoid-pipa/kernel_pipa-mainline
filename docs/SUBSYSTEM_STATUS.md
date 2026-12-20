@@ -12,6 +12,14 @@
 | 5 | Android / Firmware, OF, UBWC & DMA-BUF Shims | `done` | `be7e4b4308be`, `b566563fb9a6`, `84c8956cd7e6`, `9b6be07ffc6c` | Yes | `/vendor/firmware*`, `soc` bus name, `xiaomi pipa` compat fallback, UBWC `qcom,kona` |
 | 6 | Defconfig & Full Build (`arm64: configs:`) | `done` | `d0d032bcf1b1`, `20490f9e06f4`, `ea1f87424301` | Yes | `pipa_defconfig` (`=y`); `Image.gz` (`16M`) + `dtbs` built cleanly |
 | 7 | QSEECOM / SHMBridge / Legacy ION / Wrapped-Key ICE / USB UDC | `done` | `9e37b97f8d74`–`113015778d9e` | Yes | Live-verified: `/data` decrypted, `qseecomd`/`keymaster`/`keystore2`/`adbd` up |
-| 8 | `/dev/ashmem` | `next` | — | — | Required by Android 15 `system_server`/`zygote` (`ApplicationSharedMemory`) |
-| 9 | Display `card0` (`DRM_SIMPLEDRM=n`) | `next` | — | — | `simpledrm` took `card0`, causing SELinux denial on `msm` `card1` in SDM HWC |
-| 10 | Adreno KGSL (`drivers/gpu/msm/`) | `next` | — | — | Untouched `/vendor` EGL needs `/dev/kgsl-3d0` (keep `drm/msm` display active) |
+| 8 | `/dev/ashmem` (`staging: android:`) | `done` | `8b482d1313cd` | Yes | C port (`ashmem_c.c`) live-verified for Android 15 `system_server`/`zygote` |
+| 9 | Display `card0` & SDE compat (`drm/msm:`) | `done` | `a370d08ca7fc` | Yes | `DRM_MSM_DISPLAY_ONLY`, UBWC `/5/1`, `sde_drm_roi_v1`, 8-bit `alpha`, `input_fence`/`blend_op`/`output_fence` live-verified (Home Screen visible @ 120 Hz; polish: input flicker) |
+| 10 | Adreno 650 KGSL (`gpu: kgsl:` + DTS/SMMU/SCM) | `done` | `d9568593580a`, `cbc0cf95a6ca`, `e523c995de1d`, `75ff6ea48c37` | Yes | Renders real 1800×2880 BootAnimation & Home Screen with zero GPU faults (`0x50e` perfctr clear skipped) |
+| 11 | Battery & Health Shim (`power: supply:`) | `done` | `567ff3c8bbe1` | Yes | Static `80%` battery under stock PM8150B `vendor_sysfs_battery_supply` path + `/sys/class/qcom-battery/input_suspend` (`IChargingControl/default` registered, zero SELinux denials) |
+| 12 | Built-in Touch Firmware & `nt36532` (`firmware:`, `input: touchscreen:`) | `done` | `c90e93e7cd12`, `7a6196279578` | Yes | `novatek_nt36532_m82_fw_{csot,tm}.bin` embedded (`105 ms` FW load, `PID=5975`), `POINT_DATA_LEN=108` + checksums (touch works; polish: jitter/glitches) |
+| 13 | Defconfig (`arm64: configs:`) | `done` | `77be257b3ccc` | Yes | Updated `pipa_defconfig` (`DRM_SIMPLEDRM=n`, `DRM_MSM_DISPLAY_ONLY=y`, `ASHMEM=y`, `QCOM_KGSL=y`, `BATTERY_PIPA_SHIM=y`, `EXTRA_FIRMWARE`) |
+
+## Known Remaining Phase 1 Polish Bugs
+1. **Touch jitter/glitches:** `nt36532` responds after `POINT_DATA_LEN=108` + built-in firmware, but remains jittery/glitchy even at `9.6 MHz` SPI with point/pen checksums (needs live `getevent -lt` capture).
+2. **Input flicker:** Screen flickers during UI animations/input; `v22` wired `input_fence` (`sync_file_get_fence`) and logged `-EBUSY` commits in SDM, flicker still present (needs `hwVsync`/present-fence investigation).
+3. **Screen lock glow:** Locking turns pixels black without fully shutting off the LCD bias/backlight glow (`ktz8866` holds `vddpos`/`vddneg` enabled via `devm_regulator_get_enable`).
