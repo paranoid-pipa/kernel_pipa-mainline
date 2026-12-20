@@ -29,6 +29,7 @@
 #include "dpu_hw_dspp.h"
 #include "dpu_crtc.h"
 #include "dpu_plane.h"
+#include "dpu_sde_compat.h"
 #include "dpu_encoder.h"
 #include "dpu_vbif.h"
 #include "dpu_core_perf.h"
@@ -330,7 +331,12 @@ static void _dpu_crtc_setup_blend_cfg(struct dpu_crtc_mixer *mixer,
 
 	if (mdss_ver->core_major_ver < 12) {
 		max_alpha = 0xff;
-		fg_alpha = pstate->base.alpha >> 8;
+		if (IS_ENABLED(CONFIG_DRM_MSM_DISPLAY_ONLY) &&
+		    of_machine_is_compatible("xiaomi,pipa") &&
+		    pstate->base.alpha <= 0xff)
+			fg_alpha = pstate->base.alpha;
+		else
+			fg_alpha = pstate->base.alpha >> 8;
 	} else {
 		max_alpha = 0x3ff;
 		fg_alpha = pstate->base.alpha >> 6;
@@ -1770,6 +1776,10 @@ static const struct drm_crtc_funcs dpu_crtc_funcs = {
 	.atomic_duplicate_state = dpu_crtc_duplicate_state,
 	.atomic_destroy_state = dpu_crtc_destroy_state,
 	.atomic_print_state = dpu_crtc_atomic_print_state,
+#ifdef CONFIG_DRM_MSM_DISPLAY_ONLY
+	.atomic_set_property = dpu_sde_compat_crtc_set_property,
+	.atomic_get_property = dpu_sde_compat_crtc_get_property,
+#endif
 	.late_register = dpu_crtc_late_register,
 	.verify_crc_source = dpu_crtc_verify_crc_source,
 	.set_crc_source = dpu_crtc_set_crc_source,

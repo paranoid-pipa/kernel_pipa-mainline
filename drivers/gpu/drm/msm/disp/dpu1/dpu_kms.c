@@ -34,6 +34,7 @@
 #include "dpu_hw_vbif.h"
 #include "dpu_kms.h"
 #include "dpu_plane.h"
+#include "dpu_sde_compat.h"
 #include "dpu_vbif.h"
 #include "dpu_writeback.h"
 
@@ -880,6 +881,10 @@ static int _dpu_kms_drm_obj_init(struct dpu_kms *dpu_kms)
 	/* All CRTCs are compatible with all encoders */
 	drm_for_each_encoder(encoder, dev)
 		encoder->possible_crtcs = (1 << dev->mode_config.num_crtc) - 1;
+
+	ret = dpu_sde_compat_init(dev);
+	if (ret)
+		return ret;
 
 	return 0;
 }

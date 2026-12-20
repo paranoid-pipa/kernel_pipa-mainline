@@ -21,6 +21,7 @@
 
 #include "msm_drv.h"
 #include "dpu_kms.h"
+#include "dpu_sde_compat.h"
 #include "dpu_hw_sspp.h"
 #include "dpu_hw_util.h"
 #include "dpu_trace.h"
@@ -1695,6 +1696,10 @@ static const struct drm_plane_funcs dpu_plane_funcs = {
 		.atomic_duplicate_state = dpu_plane_duplicate_state,
 		.atomic_destroy_state = dpu_plane_destroy_state,
 		.atomic_print_state = dpu_plane_atomic_print_state,
+#ifdef CONFIG_DRM_MSM_DISPLAY_ONLY
+		.atomic_set_property = dpu_sde_compat_plane_set_property,
+		.atomic_get_property = dpu_sde_compat_plane_get_property,
+#endif
 		.format_mod_supported = dpu_plane_format_mod_supported,
 };
 
