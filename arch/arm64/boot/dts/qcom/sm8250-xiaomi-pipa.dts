@@ -695,6 +695,16 @@
 	bias-disable;
 };
 
+&qup_spi4_cs_gpio {
+	drive-strength = <6>;
+	bias-disable;
+};
+
+&qup_spi4_data_clk {
+	drive-strength = <6>;
+	bias-disable;
+};
+
 &spi4 {
 	status = "okay";
 	pinctrl-names = "default";
@@ -704,7 +714,7 @@
 	touchscreen: touchscreen@0 {
 		compatible = "novatek,NVT-ts-spi-nt36532";
 		reg = <0>;
-		spi-max-frequency = <19200000>;
+		spi-max-frequency = <9600000>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&touch_irq_active>;
 
@@ -717,8 +727,8 @@
 		novatek,wgp-stylus;
 
 		panel = <&display_panel>;
-		firmware-name-csot = "novatek/nt36532_csot.bin";
-		firmware-name-tianma = "novatek/nt36532_tianma.bin";
+		firmware-name-csot = "novatek_nt36532_m82_fw_csot.bin";
+		firmware-name-tianma = "novatek_nt36532_m82_fw_tm.bin";
 	};
 };
 
@@ -816,6 +826,9 @@
 	firmware-name = "qcom/sm8250/xiaomi/pipa/venus.mbn";
 	status = "okay";
 };
+
+/* Replace upstream DRM Adreno node with KGSL while keeping DPU/DSI display. */
+#include "sm8250-xiaomi-pipa-kgsl.dtsi"
 
 /* Redirect untouched 4.19 dtbo overlay fixups to disabled dummy nodes. */
 #include "sm8250-xiaomi-pipa-abl-ovf.dtsi"
