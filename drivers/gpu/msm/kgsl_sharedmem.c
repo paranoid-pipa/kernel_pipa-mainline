@@ -757,16 +757,22 @@ int kgsl_cache_range_op(struct kgsl_memdesc *memdesc, uint64_t offset,
 	if (offset + size > memdesc->size)
 		return -ERANGE;
 
-	size += offset & PAGE_MASK;
-	offset &= ~PAGE_MASK;
+	size += offset & ~PAGE_MASK;
+	offset &= PAGE_MASK;
 
 	/* If there is a sgt, use for_each_sg_page to walk it */
 	if (memdesc->sgt) {
 		struct sg_page_iter sg_iter;
+		unsigned long nr_pages = PAGE_ALIGN(size) >> PAGE_SHIFT;
 
 		for_each_sg_page(memdesc->sgt->sgl, &sg_iter,
-			PAGE_ALIGN(size) >> PAGE_SHIFT, offset >> PAGE_SHIFT)
-			_dma_cache_op(memdesc->dev, sg_page_iter_page(&sg_iter), op);
+				 memdesc->sgt->orig_nents,
+				 offset >> PAGE_SHIFT) {
+			if (!nr_pages--)
+				break;
+			_dma_cache_op(memdesc->dev,
+				      sg_page_iter_page(&sg_iter), op);
+		}
 		return 0;
 	}
 
