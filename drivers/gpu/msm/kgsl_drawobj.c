@@ -1479,9 +1479,17 @@ int kgsl_drawobj_cmd_add_cmdlist(struct kgsl_device *device,
 	if (ret <= 0)
 		return ret;
 
+	/*
+	 * Legacy Adreno userspace (e.g. V@0530.55.1) passes total array byte
+	 * size (count * sizeof(obj)) rather than per-element size.
+	 */
+	if (count > 1 && size == (size_t)count * sizeof(obj))
+		size = sizeof(obj);
+
 	for (i = 0; i < count; i++) {
-		if (copy_struct_from_user(&obj, sizeof(obj), ptr, size))
-			return -EFAULT;
+		ret = copy_struct_from_user(&obj, sizeof(obj), ptr, size);
+		if (ret)
+			return ret;
 
 		/* Sanity check the flags */
 		if (!(obj.flags & CMDLIST_FLAGS)) {
@@ -1518,9 +1526,13 @@ int kgsl_drawobj_cmd_add_memlist(struct kgsl_device *device,
 	if (ret <= 0)
 		return ret;
 
+	if (count > 1 && size == (size_t)count * sizeof(obj))
+		size = sizeof(obj);
+
 	for (i = 0; i < count; i++) {
-		if (copy_struct_from_user(&obj, sizeof(obj), ptr, size))
-			return -EFAULT;
+		ret = copy_struct_from_user(&obj, sizeof(obj), ptr, size);
+		if (ret)
+			return ret;
 
 		if (!(obj.flags & KGSL_OBJLIST_MEMOBJ)) {
 			dev_err(device->dev,
@@ -1590,6 +1602,9 @@ int kgsl_drawobj_sync_add_synclist(struct kgsl_device *device,
 	if (ret <= 0)
 		return -EINVAL;
 
+	if (count > 1 && size == (size_t)count * sizeof(syncpoint))
+		size = sizeof(syncpoint);
+
 	syncobj->synclist = kcalloc(count,
 		sizeof(struct kgsl_drawobj_sync_event), GFP_KERNEL);
 
@@ -1597,8 +1612,9 @@ int kgsl_drawobj_sync_add_synclist(struct kgsl_device *device,
 		return -ENOMEM;
 
 	for (i = 0; i < count; i++) {
-		if (copy_struct_from_user(&syncpoint, sizeof(syncpoint), ptr, size))
-			return -EFAULT;
+		ret = copy_struct_from_user(&syncpoint, sizeof(syncpoint), ptr, size);
+		if (ret)
+			return ret;
 
 		sync.type = syncpoint.type;
 		sync.priv = u64_to_user_ptr(syncpoint.priv);
