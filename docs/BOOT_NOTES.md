@@ -42,10 +42,16 @@
   9. `v17`–`v18` (solid-WHITE LM border-color bisect lit up the glass immediately → isolated plane alpha!): Fixed `dpu_crtc.c` handling of 8-bit (`0..255`) `"alpha"` from untouched `4.19` `libsdedrm.so` (`255 >> 8 == 0` made every frame transparent!). **BootAnimation and Android 15 Home Screen visible live on the Xiaomi Pad 6 LCD!**
   10. `v19` (+ stock PM8150B `c440000.qcom,spmi/.../qcom,qpnp-smb5` sysfs hierarchy in `pipa_battery_shim`, reverted all temp debug traces): **`dumpsys battery` reports `present: true`, `level: 80`, `Discharging`, `Good`, `4000 mV`, `25.0°C`, `Li-poly`, `8840000` uAh** with zero SELinux denials.
   11. `v20`–`v22` (+ built-in `novatek_nt36532_m82_fw_{csot,tm}.bin` from `4.19` ihex, `POINT_DATA_LEN=108` fixing `UBSAN` panic at `point_data[99]` in `nvt_ts_work_func`, point/pen checksums, `9.6 MHz` SPI4 + `drive-strength = <6>`, `dpu_sde_compat` `input_fence`/`blend_op`/`output_fence`): **Touch firmware loads in `105 ms` (`fw_ver=0x12`, `PID=5975`) and touch input works** without panicking.
-- **Known remaining polish issues (tested on `v22`):**
-  1. Touch input is jittery/glitchy (needs live `getevent -lt` dump to distinguish finger vs ghost pen vs `input_x`/`input_y` parsing or SPI timing).
-  2. Display flickers on UI input/animations (wiring `input_fence` triggered `-EBUSY` drops in SDM; flicker still present).
-  3. Locking the screen goes black without fully killing the panel/backlight glow (`ktz8866` holds `vddpos`/`vddneg` enabled permanently).
+  12. `v23`–`v26` (+ `sm8250-xiaomi-pipa.dts` duplicate `&qup_spi4_*` cleanup, `msm_kms.c` serializing `NONBLOCK` commits on `xiaomi,pipa`, `ktz8866.c` `soc/ae00000.qcom,mdss_mdp` parent + `1000:1000` sysfs owner + tracked bias disable on `backlight_is_blank()`, `kgsl_sharedmem.c` `PAGE_MASK`/`orig_nents` fix): **Screen turns fully off on lock** (`v23` verified). Raw `event3` `getevent -l -t` capture on `v22` was smooth at `120.00 Hz` (`8.0–8.7 ms`), though the user still reported touch feeling buggy after wake.
+  13. `v27` (+ `kgsl_drawobj.c` normalizing total-array `cmdsize`/`objsize`/`syncsize` from untouched 4.19 `/vendor/lib64/libgsl.so` `V@0530.55.1` and preserving `copy_struct_from_user()` return code instead of returning `-EFAULT`): **Fixed missing text glyphs and Clock icon hands** across `Launcher3` and `SystemUI` (status bar, notification shade, Quick Settings) on both `skiagl` and `skiavk`. `logcat` confirmed **zero** `Adreno-GSL` errors across Home, app drawer, scrolled drawer, and light/dark shade.
+- **Boot / Flashing Notes:**
+  - If `fastboot boot` stalls sending `boot.img` for >30s, run `usbreset 18d1:d00d`, sleep 2s, and retry `timeout 30 fastboot boot ...` (recovered to `1.505s` send on `v27`).
+  - `magiskboot unpack -n` splits raw uncompressed `Image` at a stray `d00dfeed` magic into `kernel` + `kernel_dtb`; always `rm -f kernel_dtb`, write `gunzip -c Image.gz > kernel`, replace `dtb` with `sm8250-xiaomi-pipa.dtb`, then `magiskboot repack -n`.
+- **Known remaining polish issues (re-verify on `v27`):**
+  1. Touch input reported buggy/jittery after wake (capture live `event3`/`event4` + `dumpsys input` after lock/wake on `v27` to separate driver vs UI/display stalls).
+  2. Display flicker on UI input/animations (`msm_kms.c` serializes `NONBLOCK` commits on `xiaomi,pipa`; verify live smoothness and `hwVsync` / `output_fence` status on `v27`).
+  3. Screen-lock glow: `ktz8866.c` bias release + sysfs path turned screen off on `v23`; verify wake/lock stability on `v27`.
+  4. Minor `ServerHive` build note on `6.18-r4`: `clang-r614150` hits `-Werror,-Wunused-but-set-global` rebuilding `scripts/sorttable.c:452` unless `-Wno-unused-but-set-global` is passed via `KBUILD_USERHOSTCFLAGS`.
 - **Phase 2 reference repos recorded:** `pipa_419_audio/`, `pipa_419_wlan/`, `pipa_419_data/` (Qualcomm rmnet/data path — deferred).
 - Minor non-blocking issues noted: `arm-smmu` splash handover fault (`iova=0x9c4fde00`), `gpt-utils` SELinux denial on `/dev/block/sdf`, `CamX` crash loop (Phase 2), `rmt_storage` mmap, `earlyBootEnded` `-68`.
 

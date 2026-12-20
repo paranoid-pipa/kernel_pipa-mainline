@@ -4,7 +4,7 @@
 
 ## Repository & Environment State
 - **Target Repo:** `pipa_kernel_618/` (`https://github.com/paranoid-pipa/kernel_pipa-mainline.git`)
-- **Branch / Base:** `6.18-pipa` at `77be257b3ccc` (`Linux 6.18.39`, Android 17 ACK) — plus this `docs:` commit, pushed to `origin/6.18-pipa`
+- **Branch / Base:** `6.18-r4` at `a6bf7e8b175e` (`Linux 6.18.39`, Android 17 ACK) — plus this `docs:` commit, pushed to `origin/6.18-r4` (previous `origin/6.18-pipa` untouched at `3d1e9c071e3e`)
 - **Reference Trees Audited (Phase 1):**
   - `pipa_miui_kernel_618/` (`android17-6.18-lts`, Linux `6.18.68`, HEAD `519b80067`, base `268f9dcae`)
   - `pipa_kernel_7.2/` (PostmarketOS `linux-xiaomi-pipa` `7.2.4`, patches `0001`–`0018` + `config-xiaomi-pipa.aarch64`)
@@ -74,10 +74,17 @@
   - `vendor.lineage.health-service.default` (`IChargingControl/default`, `IFastCharge/default`) and `android.hardware.health-service.qti` working (`dumpsys battery`: `present: true`, `level: 80`, `Discharging`, `Good`, `4000 mV`, `25.0C`) with zero SELinux denials.
   - Novatek `nt36532` SPI touchscreen firmware loads cleanly and responds without panicking; GPIO keys (`KEY_POWER`, `KEY_VOLUMEUP`, `KEY_VOLUMEDOWN`, `SW_LID`) work.
   - All temporary display/DPU/DSI/KGSL debug traces were reverted cleanly before `v19`–`v22`.
-- **Known Remaining Phase 1 Polish Bugs (deferred on `v22`):**
-  1. **Touch jitter/glitches:** touch responds but is jittery/buggy; capture live `getevent -lt` and inspect `nt36xxx.c` coordinate decoding / SPI timing.
-  2. **Display flickers on UI input/animations:** check `hwVsync` / `OUT_FENCE_PTR` / present fence (wiring `input_fence` via `sync_file_get_fence()` caused SDM `-EBUSY` logs).
-  3. **Screen-lock glow:** screen goes black on lock without fully powering off (`ktz8866.c` holds `vddpos`/`vddneg` enabled permanently via `devm_regulator_get_enable()`).
+- **Latest Fixes Pushed on `6.18-r4` (`v23`–`v27`, live-verified on `test_618_boot_v27.img`):**
+  - `5ae345396024` (`arm64: dts: qcom: pipa:`): removed duplicate `&qup_spi4_cs_gpio` / `&qup_spi4_data_clk` overrides.
+  - `dfce0193410a` (`drm/msm:`): serialized `DRM_MODE_ATOMIC_NONBLOCK` commits (`nonblock = false`) on `xiaomi,pipa` under `CONFIG_DRM_MSM_DISPLAY_ONLY` to eliminate SDM `-EBUSY` stalls and `PowerOff` `NullCommit` failure.
+  - `d361a13466e3` (`backlight: ktz8866:`): registered `panel0-backlight` under `soc/ae00000.qcom,mdss_mdp` with `1000:1000` (`0664`) sysfs ownership and tracked `vddpos`/`vddneg` refcounts released on blank (screen turns fully off on lock, verified on `v23`).
+  - `4228b8379dc2` (`gpu: kgsl:`): fixed inverted `PAGE_MASK`/`~PAGE_MASK` math and `for_each_sg_page()` `orig_nents` bound in `kgsl_cache_range_op()`.
+  - `a6bf7e8b175e` (`gpu: kgsl:`): normalized legacy total-array `cmdsize`/`objsize`/`syncsize` from untouched 4.19 `/vendor/lib64/libgsl.so` (`V@0530.55.1`) and propagated `copy_struct_from_user()` errors in `kgsl_drawobj.c`. **Verified live on `v27`:** zero `Adreno-GSL` errors and intact text glyphs + Clock hands across Home, app drawer, scrolled drawer, and light/dark shade on both `skiagl` and `skiavk`.
+- **Known Remaining Phase 1 Polish Bugs (to re-verify on `v27`):**
+  1. **Touch jitter/glitches:** raw `event3` capture on `v22` was smooth at `120.00 Hz`, but user still reported buggy touch after wake on `v23` (capture live `event3`/`event4` + `dumpsys input` after lock/wake on `v27`).
+  2. **Display flicker:** `dfce0193410a` serializes `NONBLOCK` commits; verify smoothness and `hwVsync`/`output_fence` on `v27`.
+  3. **Screen-lock glow:** `d361a13466e3` turned screen off on lock in `v23`; verify lock/wake stability on `v27`.
 - **Next Up:**
-  1. Fix the 3 Phase 1 polish bugs above (and clean up the minor non-blocking `pipa-kgsl: preemption` info logs in `drivers/gpu/msm/adreno_a6xx_ringbuffer.c`).
-  2. Once Phase 1 polish is complete, move to Phase 2 (audio, WLAN/BT, camera, pen/keyboard, `pipa_419_data/`, deep suspend).
+  1. Re-verify touch (post-wake `event3`/`event4`), animation smoothness/flicker, and lock/wake cycle on `v27`.
+  2. Clean up minor non-blocking `pipa-kgsl: preemption` info logs in `drivers/gpu/msm/adreno_a6xx_ringbuffer.c` and consider addressing `scripts/sorttable.c:452` `-Wunused-but-set-global` under `clang-r614150`.
+  3. Once Phase 1 polish is complete, move to Phase 2 (audio, WLAN/BT, camera, pen/keyboard, `pipa_419_data/`, deep suspend).

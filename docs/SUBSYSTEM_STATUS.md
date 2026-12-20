@@ -19,7 +19,12 @@
 | 12 | Built-in Touch Firmware & `nt36532` (`firmware:`, `input: touchscreen:`) | `done` | `c90e93e7cd12`, `7a6196279578` | Yes | `novatek_nt36532_m82_fw_{csot,tm}.bin` embedded (`105 ms` FW load, `PID=5975`), `POINT_DATA_LEN=108` + checksums (touch works; polish: jitter/glitches) |
 | 13 | Defconfig (`arm64: configs:`) | `done` | `77be257b3ccc` | Yes | Updated `pipa_defconfig` (`DRM_SIMPLEDRM=n`, `DRM_MSM_DISPLAY_ONLY=y`, `ASHMEM=y`, `QCOM_KGSL=y`, `BATTERY_PIPA_SHIM=y`, `EXTRA_FIRMWARE`) |
 
+| 14 | `qup_spi4` DTS cleanup (`arm64: dts: qcom:`) | `done` | `5ae345396024` | Yes | Removed duplicate `&qup_spi4_cs_gpio` / `&qup_spi4_data_clk` overrides |
+| 15 | Display atomic serialization (`drm/msm:`) | `done` | `dfce0193410a` | Yes | Forces `nonblock = false` in `msm_atomic_commit()` on `xiaomi,pipa` to stop `-EBUSY` stalls & `PowerOff` failure |
+| 16 | Backlight sysfs & bias release (`backlight: ktz8866:`) | `done` | `d361a13466e3` | Yes | `soc/ae00000.qcom,mdss_mdp` parent + `1000:1000` sysfs owner + tracked bias disable on blank (screen turns off on lock) |
+| 17 | KGSL cache-range & drawobj ABI (`gpu: kgsl:`) | `done` | `4228b8379dc2`, `a6bf7e8b175e` | Yes | Fixed `PAGE_MASK`/`orig_nents` in `kgsl_cache_range_op()` and legacy total-array `cmdsize`/`objsize`/`syncsize` in `kgsl_drawobj.c` (`v27`: zero `Adreno-GSL` errors on `skiagl`/`skiavk`, all text & Clock hands intact) |
+
 ## Known Remaining Phase 1 Polish Bugs
-1. **Touch jitter/glitches:** `nt36532` responds after `POINT_DATA_LEN=108` + built-in firmware, but remains jittery/glitchy even at `9.6 MHz` SPI with point/pen checksums (needs live `getevent -lt` capture).
-2. **Input flicker:** Screen flickers during UI animations/input; `v22` wired `input_fence` (`sync_file_get_fence`) and logged `-EBUSY` commits in SDM, flicker still present (needs `hwVsync`/present-fence investigation).
-3. **Screen lock glow:** Locking turns pixels black without fully shutting off the LCD bias/backlight glow (`ktz8866` holds `vddpos`/`vddneg` enabled via `devm_regulator_get_enable`).
+1. **Touch jitter/glitches:** Raw `event3` capture on `v22` was clean at `120.00 Hz`, but user still reported buggy touch after wake on `v23` (needs post-wake `event3`/`event4` + `dumpsys input` capture on `v27`).
+2. **Input flicker:** `dfce0193410a` serializes `NONBLOCK` commits on `xiaomi,pipa` to prevent SDM `-EBUSY`; verify live smoothness and `hwVsync`/`output_fence` on `v27`.
+3. **Screen-lock glow:** `d361a13466e3` turned screen off on lock in `v23`; verify lock/wake stability on `v27`.
