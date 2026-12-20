@@ -1,17 +1,17 @@
 # AGENT_HANDOFF.md — Xiaomi Pad 6 (`pipa`) ACK 6.18 Bring-Up
 
-**Last Updated:** 2026-12-19
+**Last Updated:** 2026-12-20
 
 ## Repository & Environment State
 - **Target Repo:** `pipa_kernel_618/` (`https://github.com/paranoid-pipa/kernel_pipa-mainline.git`)
-- **Branch / Base:** `6.18-pipa` at `ea1f87424301` (`Linux 6.18.39`, Android 17 ACK) — pushed to `origin/6.18-pipa`
+- **Branch / Base:** `6.18-pipa` at `77be257b3ccc` (`Linux 6.18.39`, Android 17 ACK) — plus this `docs:` commit, pushed to `origin/6.18-pipa`
 - **Reference Trees Audited (Phase 1):**
   - `pipa_miui_kernel_618/` (`android17-6.18-lts`, Linux `6.18.68`, HEAD `519b80067`, base `268f9dcae`)
   - `pipa_kernel_7.2/` (PostmarketOS `linux-xiaomi-pipa` `7.2.4`, patches `0001`–`0018` + `config-xiaomi-pipa.aarch64`)
   - `pipa_miui_kernel_612/` (`main`, Linux `6.12.119`, HEAD `5db432f49`, base `650ac0021`)
   - `pipa_419_devicetrees/` & `pipa_kernel_419/` (ground-truth `pipa-sm8250-overlay.dts`, `pipa-sm8250.dtsi`, `xiaomi-sm8250-common.dtsi`, `kona.dtsi`, `pipa_user_defconfig`)
   - `pipa_419_data/` (Phase 2 reference only: Qualcomm rmnet/data path — skip unless needed for boot)
-- **Toolchain:** ServerHive remote build via `../remote_build.sh` (`~/toolchain/clang-r614150/bin`, `Android clang 23.0.1`, `LLVM=1`, `ld.lld`). Note: `bazel/constants.scl` pins `CLANG_VERSION="r596125"` for Kleaf GKI builds; non-GKI `O=out` Kbuild uses `clang-r614150` per workspace policy.
+- **Toolchain:** ServerHive remote build (`curiousnom@waffle.serverhive.in:22`, `Host ServerHive` in `~/.ssh/config`, repo at `~/pipa_kernel_618`, `-j$(nproc --all)`, `~/toolchain/clang-r614150/bin`, `LLVM=1`, `LD=ld.lld`). Note: `bazel/constants.scl` pins `CLANG_VERSION="r596125"` for Kleaf GKI builds; non-GKI `O=out` Kbuild uses `clang-r614150` per workspace policy.
 - **Attached Hardware:** Xiaomi Pad 6 (`1d174109`, `23043RP34G`, CSOT `0x42` panel, SKhynix `HN8T15DEHKX075` UFS, active slot `_b`, unlocked bootloader). Current ROM: LineageOS `22.2-20261123-HOMEMADE-pipa` (Android 15, `4.19.246-N0-kernel+`, `boot_b` header v3).
 
 ## Verified Hardware Baseline (`pipa` / `sm8250`)
@@ -55,20 +55,29 @@
     - `84c8956cd7e6` (`of:`): `of_machine_compatible_match()` `"xiaomi pipa"` model fallback (for `dtbo_b` overwriting root `compatible` to `qcom,kona*`) + root `soc@0` named `"soc"` for `androidboot.boot_devices=soc/1d84000.ufshc`.
     - `9b6be07ffc6c` (`soc: qcom: ubwc:`): match `qcom,kona` and `xiaomi,pipa` against `sm8250_data` (fixes `msm-mdss` probe error `-22`).
     - `9e37b97f8d74`–`ea1f87424301` (`dts`, `firmware: qcom`, `dma-buf: heaps`, `misc: qseecom`, `scsi: ufs`, `usb: gadget: udc`, `security: selinux`, `arm64: configs`): legacy QSEECom + SHMBridge + legacy ION fd-return ABI + wrapped-key ICE + `UFS_IOCTL_QUERY` + `a600000.dwc3` UDC rename + kernel `READING_FIRMWARE` SELinux skip.
+  - **Phase 1 Home Screen Milestone Reached (`v18`–`v22`, verified on `1d174109` via RAM-only `fastboot boot`):**
+    - `8b482d1313cd` (`staging: android:`): C ashmem driver for legacy `/dev/ashmem`.
+    - `d9568593580a` (`arm64: dts: qcom: pipa:`): KGSL node and aligned touch SPI4 config (`9.6 MHz`, `drive-strength = <6>`, `bias-disable`).
+    - `cbc0cf95a6ca` (`iommu/arm-smmu-qcom:`): export Adreno hooks for KGSL integration.
+    - `e523c995de1d` (`firmware: qcom:`): expose SCM helpers required by KGSL.
+    - `75ff6ea48c37` (`gpu: kgsl:`): port Adreno 650 KGSL and skip `0x50e` protected perfctr clear.
+    - `a370d08ca7fc` (`drm/msm:`): display-only mode and SDE compat layer for `pipa` (fixes 8-bit `alpha` transparency where `255 >> 8 = 0` hid all frames).
+    - `7a6196279578` (`input: touchscreen: nt36523:`): fix `nt36532` `POINT_DATA_LEN=108` and point/pen checksums.
+    - `567ff3c8bbe1` (`power: supply:`): minimal Phase 1 `pipa` battery shim matching stock `/sys/class/qcom-battery/input_suspend` and PM8150B parent path (zero SELinux denials, `80%` battery).
+    - `c90e93e7cd12` (`firmware:`): built-in Novatek `nt36532` CSOT/Tianma touch firmware (`CONFIG_EXTRA_FIRMWARE`, loads in `105 ms`).
+    - `77be257b3ccc` (`arm64: configs: pipa:`): enable KGSL, display-only MSM, ashmem, battery shim, and built-in touch firmware.
   - **Push Status:** All commits pushed cleanly to `origin/6.18-pipa`.
-- **Verified Hardware Boot Progress (2026-12-19, live `adb shell` / `logcat` on `6.18.39` `#8`):**
-  - `6.18.39` boots cleanly into Android 15 userspace with live `adb shell` and `adb logcat` (`a600000.dwc3`, `adbd` running).
-  - `/data` decrypted and mounted (`F2FS-fs (dm-38)`) via `pipa-ice` wrapped keys (`slot=0/1 ret=0`, `derive secret ret=0`).
-  - `qseecomd`, `android.hardware.keymaster@4.0-service-qti`, `vendor.qti.hardware.qseecom@1.0-service`, `keystore2`, `vold`, `soter64`, `health-service.qti`, `sensors@1.0`, `vendor.lineage.health-service.default`, and `audio.service` are all running.
-  - `/sys/class/backlight/panel0-backlight` (`ktz8866` on `i2c-11`) and `/sys/class/drm/{card1,card1-DSI-1,card1-Writeback-1,renderD128}` are registered.
-  - **Remaining 3 Blockers to Home Screen (proven by live `adb logcat`):**
-    1. `system_server` / `zygote` crash loop: `Failed to create ashmem: No such file or directory` (`ApplicationSharedMemory.nativeCreate`) — LineageOS 22.2 (Android 15) requires `/dev/ashmem`.
-    2. `SurfaceFlinger` crash loop: `open(/dev/kgsl-3d0) failed: ENOENT` → `eglInitialize failed (EGL_BAD_ALLOC)` (untouched `/vendor` uses Adreno EGL).
-    3. `vendor.qti.hardware.display.composer-service` `SIGSEGV` in `sdm::HWCSession::Init()`: `simpledrm` grabbed `/dev/dri/card0`, pushing `msm` to unlabeled `/dev/dri/card1` (`avc: denied { getattr } ... tcontext=u:object_r:device:s0`).
+- **Verified Hardware Boot Progress (2026-12-20, live `test_618_boot_v22.img` on `1d174109`):**
+  - **Android 15 Home Screen reached (`sys.boot_completed=1`, `bootanim=stopped`)** with untouched `/vendor` (`com.android.launcher3/.uioverrides.QuickstepLauncher`, `com.android.systemui`).
+  - Adreno 650 KGSL rendering cleanly with zero GPU faults.
+  - Dual-pipe UBWC SDE display (`Pipe-1` `71` + `Pipe-2` `65`) running at `120.00 Hz` HW vblank (`8.33 ms`, commits in `6-7 ms`) with `nt36532` CSOT panel + `ktz8866` backlight.
+  - `vendor.lineage.health-service.default` (`IChargingControl/default`, `IFastCharge/default`) and `android.hardware.health-service.qti` working (`dumpsys battery`: `present: true`, `level: 80`, `Discharging`, `Good`, `4000 mV`, `25.0C`) with zero SELinux denials.
+  - Novatek `nt36532` SPI touchscreen firmware loads cleanly and responds without panicking; GPIO keys (`KEY_POWER`, `KEY_VOLUMEUP`, `KEY_VOLUMEDOWN`, `SW_LID`) work.
+  - All temporary display/DPU/DSI/KGSL debug traces were reverted cleanly before `v19`–`v22`.
+- **Known Remaining Phase 1 Polish Bugs (deferred on `v22`):**
+  1. **Touch jitter/glitches:** touch responds but is jittery/buggy; capture live `getevent -lt` and inspect `nt36xxx.c` coordinate decoding / SPI timing.
+  2. **Display flickers on UI input/animations:** check `hwVsync` / `OUT_FENCE_PTR` / present fence (wiring `input_fence` via `sync_file_get_fence()` caused SDM `-EBUSY` logs).
+  3. **Screen-lock glow:** screen goes black on lock without fully powering off (`ktz8866.c` holds `vddpos`/`vddneg` enabled permanently via `devm_regulator_get_enable()`).
 - **Next Up:**
-  1. Provide `/dev/ashmem` (check C `ashmem.c` from `4.19` vs Rust `ashmem.rs` with `bindgen`).
-  2. Disable `CONFIG_DRM_SIMPLEDRM` so `msm` display registers as `/dev/dri/card0`.
-  3. Port KGSL (`drivers/gpu/msm/` + `sm8250-xiaomi-pipa-kgsl.dtsi`) while keeping `drm/msm` display (`DPU` + `DSI0/1` + `nt36532` + `ktz8866`) active on `/dev/dri/card0`.
-  4. Re-test via RAM-only `fastboot boot` to reach `SurfaceFlinger`, lit display, touch, and Android Home Screen (`sys.boot_completed=1`).
-  5. Investigate splash-handover `arm-smmu` fault (`iova=0x9c4fde00`) / `disp_cc_mdss_pclk1_clk` warning if display shows glitches once `SurfaceFlinger` starts.
-  6. Once Phase 1 Home Screen is verified on device, move to Phase 2 (audio, WLAN/BT, camera, pen/keyboard, `pipa_419_data/`, deep suspend).
+  1. Fix the 3 Phase 1 polish bugs above (and clean up the minor non-blocking `pipa-kgsl: preemption` info logs in `drivers/gpu/msm/adreno_a6xx_ringbuffer.c`).
+  2. Once Phase 1 polish is complete, move to Phase 2 (audio, WLAN/BT, camera, pen/keyboard, `pipa_419_data/`, deep suspend).
