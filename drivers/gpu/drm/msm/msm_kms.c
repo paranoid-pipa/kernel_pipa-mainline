@@ -10,6 +10,7 @@
 #include <linux/sched/mm.h>
 #include <uapi/linux/sched/types.h>
 
+#include <linux/of.h>
 #include <drm/drm_drv.h>
 #include <drm/drm_mode_config.h>
 #include <drm/drm_vblank.h>
@@ -21,10 +22,26 @@
 #include "msm_kms.h"
 #include "msm_mmu.h"
 
+static int msm_atomic_commit(struct drm_device *dev,
+			     struct drm_atomic_state *state,
+			     bool nonblock)
+{
+	/*
+	 * Untouched 4.19 libsdedrm.so submits NONBLOCK commits without a
+	 * matching upstream flip_done wait, hitting -EBUSY during 120 Hz
+	 * animations (forcing Safe Mode flicker) and on PowerOff NullCommit.
+	 */
+	if (IS_ENABLED(CONFIG_DRM_MSM_DISPLAY_ONLY) &&
+	    of_machine_is_compatible("xiaomi,pipa"))
+		nonblock = false;
+
+	return drm_atomic_helper_commit(dev, state, nonblock);
+}
+
 static const struct drm_mode_config_funcs mode_config_funcs = {
 	.fb_create = msm_framebuffer_create,
 	.atomic_check = msm_atomic_check,
-	.atomic_commit = drm_atomic_helper_commit,
+	.atomic_commit = msm_atomic_commit,
 };
 
 static const struct drm_mode_config_helper_funcs mode_config_helper_funcs = {
